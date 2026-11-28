@@ -52,6 +52,8 @@ The **Home** tab shows every address with a **Copy** button, and a green dot onc
 
 **OSE and other ScoreConnect clients (MQTT):** open **Home → Network outputs**. Point them at the address shown there (port **1883**, or `ws://<this-computer>:8083/mqtt`), and set the bot number in **Settings → Network outputs → MQTT** to the one they expect. They receive the same data as from ScoreConnect.
 
+**Streaming overlay (OBS, vMix, Streamlabs):** add `http://<this-computer>:8765/overlay` as a Browser source at 1920 × 1080. It's a transparent scorebug in the team colours from the Teams tab, with animated scores and down & distance. Style it in **Settings → Overlay** ([details](docs/REFERENCE.md#broadcast-overlay)).
+
 Field names such as `clock`, `home_score`, `period` and `down_distance` are listed on the **Diagnostics** tab and in the [reference](docs/REFERENCE.md#data-fields).
 
 ## If something's wrong

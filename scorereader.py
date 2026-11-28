@@ -43,6 +43,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape as xml_escape
 
+import overlay
+
 __version__ = "2.3.0"
 
 APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0] if getattr(sys, "frozen", False) else __file__))
@@ -131,6 +133,8 @@ DEFAULT_CONFIG = {
     # (Daktronics RTD manual fields, Sportzcast contract fields). The dashboard always shows everything.
     "output_all_fields": False,
     "strict_daktronics_header": True,
+    # Browser-source scorebug at /overlay (see overlay.py). Colours come from the Teams tab.
+    "overlay": dict(overlay.DEFAULTS),
 }
 
 BUILTIN_BOT_KEY = "daktronics-builtin"  # scorelink.configured_for after the bot is set up for the built-in decoders
@@ -268,6 +272,7 @@ SETTINGS = {
     "output_all_fields": ("Advanced", "Include every raw field in data.json / XML / CSV", "bool", "live"),
     "setup_done": ("Advanced", "First-run setup finished", "bool", "live"),
 }
+SETTINGS.update(overlay.SETTINGS)
 
 
 def list_captures() -> list[str]:
@@ -293,6 +298,8 @@ def coerce_setting(path: str, value, choices: dict):
         lo, hi = (1, 65535) if kind == "port" else (0, 10_000_000)
         if path == "mqtt.ws_port":
             lo = 0  # 0 = WebSocket off
+        if path == "overlay.size":
+            lo, hi = 40, 250
         if not lo <= n <= hi:
             raise ValueError(f"must be between {lo} and {hi}")
         return n
@@ -1695,6 +1702,7 @@ a{color:var(--acc)}
 .dot.g{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.y{background:var(--warn);box-shadow:0 0 8px var(--warn)}.dot.r{background:var(--bad);box-shadow:0 0 8px var(--bad)}
 .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line);gap:10px}
 .row.first{border-top:0;padding-top:0}
+.ovprev{position:relative;max-width:640px;aspect-ratio:16/9;margin-top:12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#222}.ovprev iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .copy{font:12px ui-monospace,Consolas,monospace;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:5px 8px;display:flex;justify-content:space-between;gap:8px;margin-top:6px;align-items:center}
 .copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.copy b{color:var(--ok);font-weight:400;cursor:pointer;flex:none}
 .sw{width:38px;height:22px;border-radius:11px;background:#333d4b;position:relative;flex:none;cursor:pointer;border:0;padding:0;transition:background .2s}
@@ -2022,10 +2030,10 @@ async function replayPick(){await getSettings();const c=S.choices.replay_file||[
 async function startReplay(){await postSettings({source:'replay',replay_file:$('replaysel').value});$('replaybox').hidden=true;}
 
 /* ---------- settings ---------- */
-const SECTIONS=[['input','Scoreboard input',['Data source','Scoreboard']],['vmix','vMix',['vMix']],['network','Network outputs',['MQTT','Webhook']],['files','Files',['Files']],['advanced','Advanced',['Advanced']]];
+const SECTIONS=[['input','Scoreboard input',['Data source','Scoreboard']],['vmix','vMix',['vMix']],['network','Network outputs',['MQTT','Webhook']],['overlay','Overlay',['Overlay']],['files','Files',['Files']],['advanced','Advanced',['Advanced']]];
 const SRC={scorelink:'ScoreBot / ScoreLinkII (USB)',serial:'Serial or USB (incl. ScoreBridge on USB, 115200)',tcp:'Network (ScoreBridge, serial server)',demo:'Demo: simulated game (not saved)',replay:'Replay a capture (not saved)'};
 const SHOW={port:['scorelink','serial'],baud:['scorelink','serial'],'scorelink.probe_on_start':['scorelink'],'scorelink.send_config_on_start':['scorelink'],'tcp.host':['tcp'],'tcp.port':['tcp'],replay_file:['replay']};
-const HIDE=new Set(['setup_done','output_all_fields']);let SEC=lsGet('sr_sec')||'input';
+const HIDE=new Set(['setup_done','output_all_fields']);let OVDEMO=true;let SEC=lsGet('sr_sec')||'input';
 function sid(p){return 'set_'+p.replace(/\./g,'_');}
 function openSettings(sec){if(sec){SEC=sec;lsSet('sr_sec',sec);}showTab('settings');}
 function brandOf(pid){for(const b of S.scoreboards)if(b.sports.some(x=>x.id==pid))return b;return null;}
@@ -2043,7 +2051,8 @@ function sbBrand(keep){const bn=$('sb_brand').value,b=S.scoreboards.find(x=>x.na
 function inputFor(sp){const v=S.values[sp.path],id=sid(sp.path);
  if(sp.type=='bool')return `<input type="checkbox" id="${id}" ${v?'checked':''}>`;
  if(sp.type=='choice'){const ch=S.choices[sp.path]||[];if(!ch.length)return '<span class="mut">none yet</span>';
-  return `<select id="${id}">`+ch.map(c=>`<option value="${esc(c)}" ${c==v?'selected':''}>${esc(sp.path=='source'?(SRC[c]||c):(sp.path=='mqtt.mode'?{broker:'Built-in broker (others connect to this computer)',client:'Publish to another broker'}[c]||c:c))}</option>`).join('')+'</select>';}
+  const CL=(S.choice_labels||{})[sp.path]||{};
+  return `<select id="${id}">`+ch.map(c=>`<option value="${esc(c)}" ${c==v?'selected':''}>${esc(sp.path=='source'?(SRC[c]||c):(sp.path=='mqtt.mode'?{broker:'Built-in broker (others connect to this computer)',client:'Publish to another broker'}[c]||c:(CL[c]||c)))}</option>`).join('')+'</select>';}
  if(sp.type=='color')return `<span class="colr"><input type="color" value="${esc(v||'#000000')}" oninput="${id}.value=this.value.toUpperCase()"><input id="${id}" value="${esc(v)}" placeholder="#1E3A8A"></span>`;
  return `<input id="${id}" value="${esc(v)}"${sp.path=='port'?' list="portlist"':''}${sp.type=='int'||sp.type=='port'?' inputmode="numeric"':''}${sp.type=='url'?' placeholder="http://…"':''}>`;}
 function setRow(sp){return `<label class="set" data-path="${sp.path}"><span>${esc(sp.label)}${sp.apply=='restart'?' <em class="mut small">(after restart)</em>':''}</span>${inputFor(sp)}</label>`;}
@@ -2058,6 +2067,9 @@ function renderSettings(){
   if(k=='input')h+='<div class="mut">Where the scoreboard data comes from. <a href="#" onclick="openWizard(1);return false">Search for devices</a></div>';
   if(k=='vmix')h+=`<div class="mut">vMix reads the score as a Data Source: Data Sources → Add → XML →</div><div class="copy" style="max-width:520px"><span>${esc(base)}/data.xml</span><b onclick="copyText('${esc(base)}/data.xml')">Copy</b></div>`;
   if(k=='network')h+='<div class="mut">Other apps that read the score over the network. vMix has its own section.</div>';
+  if(k=='overlay')h+=`<div class="mut">A scorebug for OBS, vMix or Streamlabs. Add it as a Browser source, 1920 × 1080; the background is transparent. Team colours and names come from the Teams tab. Any setting below can also go in the address, for example <code>?position=bottom&amp;banner=tab</code>.</div><div class="copy" style="max-width:520px"><span>${esc(base)}/overlay</span><b onclick="copyText('${esc(base)}/overlay')">Copy</b></div>
+   <div class="ovprev"><iframe id="ovframe" title="Overlay preview" src="/overlay?bg=1${OVDEMO?'&demo=1':''}"></iframe></div>
+   <label class="mut small" style="display:flex;gap:6px;align-items:center;margin:6px 0 4px"><input type="checkbox" id="ovdemo" ${OVDEMO?'checked':''} onchange="OVDEMO=this.checked;$('ovframe').src='/overlay?bg=1'+(OVDEMO?'&demo=1':'')"> Preview with a sample game</label>`;
   for(const g of groups){const list=(by[g]||[]).filter(sp=>!HIDE.has(sp.path));if(!list.length)continue;
    h+=`<fieldset><legend>${esc(g=='Data source'?'Source':g)}</legend>`;
    if(g=='MQTT')h+='<div class="mut small">ScoreConnect-compatible. OpenStatsEngine, and anything that used ScoreConnect, reads this.</div>';
@@ -2528,7 +2540,7 @@ class App:
             protocols = []
         return {"source": ["scorelink", "serial", "tcp", "demo", "replay"], "sport": self.sports.names(),
                 "mqtt.mode": ["broker", "client"], "replay_file": list_captures(),
-                "scoreboard.protocol": [""] + protocols}
+                "scoreboard.protocol": [""] + protocols, **overlay.CHOICES}
 
     def scoreboards_json(self) -> list:
         """Brands with their implemented sports and wiring options, for the Settings pickers."""
@@ -2559,6 +2571,7 @@ class App:
             "values": {p: get_path(self.cfg, p, "") for p in SETTINGS},
             "spec": [{"path": p, "group": g, "label": lbl, "type": t, "apply": a} for p, (g, lbl, t, a) in SETTINGS.items()],
             "choices": self.setting_choices(),
+            "choice_labels": overlay.CHOICE_LABELS,
             "ports": ports,
             "runtime_only_sources": list(RUNTIME_ONLY_SOURCES),
             "scoreboards": self.scoreboards_json(),
@@ -2779,8 +2792,7 @@ class App:
             "vmix_state": STATUS.vmix_state,
             "mqtt_state": self.mqtt.status if self.mqtt else "disabled",
             "pic_info": STATUS.pic_info,
-            "sport": (self.current().get("sport") or self.cfg["sport"]) if self.vendor_contract() else
-                     (cl.sport if cl.packets else self.cfg["sport"]),
+            "sport": self.current_sport(),
             "vendor_mode": self.vendor is not None,
             "sports": self.sports.names(),
             "fields": [{"name": f["name"], "pos": f["pos"], "len": f["len"]} for f in self.sports.fields(self.cfg["sport"])],
@@ -2803,6 +2815,21 @@ class App:
             "record_raw": bool(self.cfg.get("record_raw")),
             "version": __version__,
         }
+
+    def current_sport(self) -> str:
+        """The sport being decoded: the brand contract's, the console's (current loop), else the setting."""
+        with self.swap_lock:
+            cl = self.cl
+        if self.vendor_contract():
+            return self.current().get("sport") or self.cfg["sport"]
+        return cl.sport if cl.packets else self.cfg["sport"]
+
+    def overlay_json(self) -> dict:
+        """What /overlay polls: the served fields (as data.obj.json) plus the overlay settings."""
+        o = dict(overlay.DEFAULTS)
+        o.update(self.cfg.get("overlay") or {})
+        o["size"] = overlay.clamp_size(o.get("size"))
+        return {"d": flatten(self.public(self.current())), "o": o, "sport": self.current_sport()}
 
     def _contract_rows(self) -> list:
         vc = self.vendor_contract()
@@ -2871,6 +2898,19 @@ class App:
                             return self._send(200, f.read(), ctype)
                     except OSError:
                         return self._send(404, "not found", "text/plain")
+                if u.path in ("/overlay", "/overlay/"):
+                    return self._send(200, overlay.OVERLAY_HTML, "text/html; charset=utf-8")
+                if u.path == "/overlay/data.json":
+                    return self._send(200, json.dumps(app.overlay_json(), ensure_ascii=False), "application/json")
+                if u.path.startswith("/overlay/fonts/"):
+                    name = u.path.rsplit("/", 1)[1]
+                    if name in overlay.FONT_FILES:  # fixed list: no paths from the URL reach the disk
+                        try:
+                            with open(os.path.join(ASSETS_DIR, "fonts", name), "rb") as f:
+                                return self._send(200, f.read(), "font/woff2")
+                        except OSError:
+                            pass
+                    return self._send(404, "not found", "text/plain")
                 if u.path == "/api/state":
                     return self._send(200, json.dumps(app.state_json()), "application/json")
                 if u.path == "/api/settings":

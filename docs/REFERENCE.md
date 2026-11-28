@@ -6,6 +6,7 @@ The details behind the [README](../README.md): outputs, settings, the command li
 - [vMix](#vmix)
 - [MQTT (OSE and ScoreConnect clients)](#mqtt-ose-and-scoreconnect-clients)
 - [Webhook](#webhook)
+- [Broadcast overlay](#broadcast-overlay)
 - [Data fields](#data-fields)
 - [Dashboard and first-run setup](#dashboard-and-first-run-setup)
 - [Scoreboard brands](#scoreboard-brands)
@@ -65,6 +66,41 @@ ScoreReader runs its own MQTT broker that looks like ScoreConnect III's, so OSE 
 ```json
 "webhook": {"enabled": true, "url": "http://192.168.1.20:5000/score", "min_interval_ms": 500}
 ```
+
+## Broadcast overlay
+
+`http://<pc-ip>:8765/overlay` is a scorebug for a Browser source (OBS, vMix, Streamlabs) at 1920 × 1080. The background is transparent, and the scorebug scales with the source size. It shows two team-colour tabs (abbreviation, timeouts left, possession) around a clock block, with a white tag for the sport's situation under it.
+
+| Sport | Situation tag | Clock slot in the tag |
+|---|---|---|
+| Football | down & distance · ball on | play clock |
+| Basketball | bonus / double bonus · fouls | shot clock |
+| Baseball / softball | count · outs · runners (inning in the clock block) | |
+| Soccer, hockey, lacrosse | shots | |
+
+The page reads `/overlay/data.json` (the `/data.obj.json` fields plus the settings) four times a second, so setting changes show up straight away. When a score goes up, the old number slides out, the team's tab gets one light sweep, and a banner shows for 3 seconds. The banner says TOUCHDOWN, FIELD GOAL or SAFETY in football, GOAL in soccer, hockey and lacrosse, and RUN SCORES in baseball. Basketball baskets only animate the number. A timeout taken shows TIMEOUT. Situation text fades out and back in. Jumps of more than 8 points and score corrections downward don't show a banner.
+
+**Settings → Overlay** (all apply straight away):
+
+| Setting | Values | URL key |
+|---|---|---|
+| Score banner | wipes over the clock · slides out of the team tab | `banner=over\|tab` |
+| Position | top centre · bottom centre | `position=top\|bottom` |
+| Tab ends | angled · square · rounded | `shape=angled\|square\|rounded` |
+| Typeface | Barlow Condensed · Oswald · Archivo Narrow (bundled, works offline) | `font=barlow\|oswald\|archivo` |
+| Size | 40–250 % | `size=120` |
+| Text on team colours | any colour | `text_color=%23111111` |
+| Show … | clock, period, situation, play/shot clock, timeouts, possession, banner | `show_timeouts=0` etc. |
+
+URL keys win over the saved settings, so one computer can feed differently styled overlays. `home=C8102E` / `guest=1D4F91` override the team colours, `sport=basketball` forces a sport, `bg=1` adds a stand-in field background and `demo=1` plays a sample football game (the dashboard preview uses both).
+
+```json
+"overlay": {"banner": "over", "position": "top", "shape": "angled", "font": "barlow", "size": 100, "text_color": "#FFFFFF",
+            "show_clock": true, "show_period": true, "show_situation": true, "show_play_clock": true,
+            "show_timeouts": true, "show_possession": true, "show_banner": true}
+```
+
+The scoreboard only sends the yard line for **ball on** (for example 35), not which side of the 50, so the tag shows "BALL ON 35".
 
 ## Data fields
 

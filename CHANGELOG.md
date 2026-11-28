@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Broadcast overlay:** `/overlay` is a transparent scorebug for an OBS / vMix / Streamlabs Browser source. It uses the team colours, has animated scores with a TOUCHDOWN / GOAL / TIMEOUT banner, and fades down & distance changes. It handles football and basketball, plus the basics for baseball, soccer, hockey and lacrosse. **Settings → Overlay** (with a live preview) sets the banner style, position, tab shape, typeface, size, text colour and which details show; every setting can also go in the URL. The fonts are bundled, so it works without internet.
+
 ## 2.3.0 — 2026-11-27
 - **Security:** the dashboard only answers to an IP address, `localhost`, a plain computer name or a `.local` name (others get 421), so a web page can't reach it by pointing its own domain at your network. Add other names with `SCOREREADER_ALLOWED_HOSTS`.
 - **Security:** device search and ScoreBridge network settings can only be started from ScoreReader's own dashboard, not by another website open in the same browser. ScoreBridge addresses are checked before use.
