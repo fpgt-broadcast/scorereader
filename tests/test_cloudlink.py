@@ -55,29 +55,37 @@ class FakeRelay(threading.Thread):
         if not self.status.startswith("101"):
             c.close()
             return
-        buf = b""
+        # read what the client sends (masked frames) while the script plays, so nothing is lost when the
+        # client closes first (Windows discards unread data on a reset)
+        reader = threading.Thread(target=self._collect, args=(c,), daemon=True)
+        reader.start()
         for step in self.script:
             if isinstance(step, (int, float)):
                 time.sleep(step)
             else:
                 c.sendall(step)
-        # collect what the client sent (masked frames) for a moment
-        end = time.time() + 0.5
+        reader.join(2)
+        c.close()
+
+    def _collect(self, c):
+        buf = b""
         c.settimeout(0.2)
+        end = time.time() + 1.5
         while time.time() < end:
             try:
                 d = c.recv(4096)
-                if not d:
-                    break
-                buf += d
             except socket.timeout:
-                pass
-        while len(buf) >= 6:
-            n = buf[1] & 0x7F
-            mask, body = buf[2:6], buf[6:6 + n]
-            self.received.append((buf[0] & 0x0F, bytes(b ^ mask[i & 3] for i, b in enumerate(body))))
-            buf = buf[6 + n:]
-        c.close()
+                continue
+            except OSError:
+                break
+            if not d:
+                break
+            buf += d
+            while len(buf) >= 6 and len(buf) >= 6 + (buf[1] & 0x7F):
+                n = buf[1] & 0x7F
+                mask, body = buf[2:6], buf[6:6 + n]
+                self.received.append((buf[0] & 0x0F, bytes(b ^ mask[i & 3] for i, b in enumerate(body))))
+                buf = buf[6 + n:]
 
 
 def test_clean_bridge():
