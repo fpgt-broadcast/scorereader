@@ -186,6 +186,8 @@ for p in bottom top coupon; do openscad -D "part=\"$p\"" -o stl/$p.stl scorebrid
 | `GET /api/status` | JSON: network, clients, input settings, byte counters, the last bytes in hex |
 | `POST /api/serial` | `input=cl\|rs232\|rs485&baud=19200&invert=1&format=8N1[&save=1]`: switch the input without the page (meant for ScoreReader to set it from the chosen scoreboard later) |
 | Settings password | Optional (user `admin`); also protects firmware updates |
+| ScoreBridge Cloud (1.2+) | Optional: the same raw bytes out to AWS IoT Core over MQTT + TLS on port 443 (outbound only, nothing listens). Needs a one-time factory step on USB: `python cloud/tools/provision_bridge.py --port COM7` (the bridge makes its own key; the tool prints the pairing code for the label). "Cloud" on the status page; on/off on the settings page. Code in `firmware/ScoreBridge/cloud.h`, design in [docs/CLOUD.md](../../docs/CLOUD.md). |
+| USB commands | `@SB GET`, `@SB NET …` (network), and for the factory tool `@SB CSR`, `@SB CERT`, `@SB CLOUD on=1\|0 ep=…`, `@SB CLOUD forget` |
 
 ## Rebuilding the design files
 
@@ -204,6 +206,7 @@ kicad-cli sch export netlist -o /tmp/sb.net scorebridge.kicad_sch && python3 che
 
 - **WT32-ETH01 position and size:** the pin positions come from the datasheet's pin table and the community footprint at github.com/egnor/wt32-eth01. Sources disagree on how far the RJ45 overhangs the module's edge (5–8 mm), so the case cut-out allows for either. Check with the fit coupon.
 - **DB9 shell height:** assumed 6.3 mm above the board (`DB9_Z`); it depends on the connector you buy. Check with the fit coupon.
+- **Cloud link (firmware 1.2):** uses ESP-IDF's built-in MQTT client and mbedTLS for the on-board key and CSR, with separate code paths for the 2.0.x and 3.x cores. Never compiled or run; check the key generation (`@SB CSR`) and the first cloud connection on a bench board before relying on it.
 - **Firmware:** not compiled yet, because the ESP32 toolchain couldn't be downloaded in the environment where it was written. It targets the Arduino-ESP32 core 2.0.x and 3.x; the first `pio run` will show any typo.
 - **Current-loop polarity and Invert:** what the Daktronics and Electro-Mech loops need with this optocoupler is a guess (the ScoreBot reads both inverted). Flipping the setting is free.
 - **Routing:** the board is autorouted. It passes DRC, but a person should look it over, especially the USB pair, before ordering a big batch.

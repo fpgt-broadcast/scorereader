@@ -90,6 +90,8 @@ Each packet writes `text` into a roughly 1 KB buffer at `offset`, which is zero-
 
 ---
 
+ScoreBridge Cloud (the bridge's batches to AWS IoT Core and the relay's messages to ScoreReader) is described in [CLOUD.md](CLOUD.md#wire-formats).
+
 ## 4. ScoreConnect III-compatible MQTT
 
 | | |

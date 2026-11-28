@@ -62,7 +62,7 @@ LOG_DIR = os.path.join(DATA_DIR, "logs")
 SCORELINK_VID, SCORELINK_PID = 0x04D8, 0x00DD
 
 DEFAULT_CONFIG = {
-    "source": "scorelink",          # scorelink | serial | tcp | demo
+    "source": "scorelink",          # scorelink | serial | tcp | cloud | demo
     "port": "auto",                 # auto | COM5 | /dev/cu.usbmodem1101 ...
     "baud": 19200,                  # scoreboard data baud (Daktronics All Sport 5000 = 19200)
     "sport": "football",
@@ -80,6 +80,9 @@ DEFAULT_CONFIG = {
         "configured_for": "",           # brand/wiring the bot was last configured for (set automatically)
     },
     "tcp": {"host": "", "port": 0},     # for serial-to-ethernet converters
+    # ScoreBridge Cloud (source "cloud"): a bridge's data over the internet. bridge = the id on its label
+    # (sb-...), token = a ScoreReader token from the cloud account (or env SCOREREADER_CLOUD_TOKEN). See docs/CLOUD.md.
+    "cloud": {"url": "wss://relay.cloud.scorereaders.com", "bridge": "", "token": ""},
     "http_port": 8765,
     "vmix": {
         "enabled": False,
@@ -235,6 +238,7 @@ SETTINGS = {
     "baud": ("Data source", "Baud", "int", "reader"),
     "tcp.host": ("Data source", "TCP host", "str", "reader"),
     "tcp.port": ("Data source", "TCP port", "port", "reader"),
+    "cloud.bridge": ("Data source", "ScoreBridge id (on its label, sb-…)", "str", "reader"),
     "replay_file": ("Data source", "Capture to replay", "choice", "reader"),
     "scorelink.probe_on_start": ("Data source", "Ask the bot for its settings at start", "bool", "reader"),
     "scorelink.send_config_on_start": ("Data source", "Re-send the bot configuration at start", "bool", "reader"),
@@ -311,6 +315,12 @@ def coerce_setting(path: str, value, choices: dict):
         raise ValueError("is too long")
     if kind == "url" and v and not v.lower().startswith(("http://", "https://")):
         raise ValueError("must start with http:// or https:// (or be blank)")
+    if path == "cloud.bridge" and v:
+        import cloudlink
+
+        v = cloudlink.clean_bridge(v)
+        if not v:
+            raise ValueError("is sb- followed by 12 letters and digits (it's on the bridge's label)")
     return v
 
 
@@ -1285,6 +1295,8 @@ class Reader(threading.Thread):
                         self.run_replay()
                     elif src == "tcp":
                         self.run_tcp()
+                    elif src == "cloud":
+                        self.run_cloud()
                     else:
                         self.run_serial(scorelink=(src == "scorelink"))
                 except Exception as e:
@@ -1396,6 +1408,37 @@ class Reader(threading.Thread):
                     raise ConnectionError("TCP source closed")
                 self._record(data)
                 self._feed(data)
+
+    def run_cloud(self):
+        import cloudlink
+
+        c = self.cfg.get("cloud") or {}
+        token = os.environ.get("SCOREREADER_CLOUD_TOKEN") or c.get("token", "")
+        src = cloudlink.CloudSource(c.get("url", ""), c.get("bridge", ""), token,
+                                    user_agent=f"ScoreReader/{__version__}")
+        STATUS.set_source("connecting", f"cloud {src.bridge or '(no bridge id)'}")
+        try:
+            src.connect()
+        except cloudlink.CloudError as e:
+            # a refused token or a missing setting won't fix itself in 3 s: retry once a minute, so a
+            # misconfigured ScoreReader doesn't hammer the relay (and trip its "token guessing" alarm)
+            STATUS.set_source("error", str(e))
+            log(f"Source error: {e}")
+            self.stop.wait(60)
+            raise
+        try:
+            state = None
+            while not self.stop.is_set():
+                data = src.poll()
+                if src.bridge_online is not state:
+                    state = src.bridge_online
+                    STATUS.set_source("connected", f"cloud {src.bridge}" + (
+                        "" if state is not False else " (bridge is off line)"))
+                if data:
+                    self._record(data)
+                    self._feed(data)
+        finally:
+            src.close()
 
     def run_demo(self):
         STATUS.set_source("connected", "DEMO simulator (fake football game)")
@@ -1910,7 +1953,7 @@ function showTab(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t);};
 
 /* ---------- home ---------- */
-const SRCNAME={scorelink:'Sportzcast ScoreBot (USB)',serial:'Serial / USB',tcp:'Network',demo:'Demo game',replay:'Replay'};
+const SRCNAME={scorelink:'Sportzcast ScoreBot (USB)',serial:'Serial / USB',tcp:'Network',cloud:'ScoreBridge Cloud',demo:'Demo game',replay:'Replay'};
 function inputTitle(s){if(s.source=='tcp'){const h=s.tcp.host||'';return (s.tcp.port==10001||/scorebridge/i.test(h)?'ScoreBridge · ':'Network · ')+h;}
  if(s.source=='serial')return 'Serial · '+(s.port||'auto');return SRCNAME[s.source]||s.source;}
 function ageTxt(a){if(a==null)return 'not read yet';if(a<2)return 'read just now';if(a<90)return 'read '+Math.round(a)+' s ago';if(a<5400)return 'read '+Math.round(a/60)+' min ago';return 'not read lately';}
@@ -2023,8 +2066,8 @@ async function startReplay(){await postSettings({source:'replay',replay_file:$('
 
 /* ---------- settings ---------- */
 const SECTIONS=[['input','Scoreboard input',['Data source','Scoreboard']],['vmix','vMix',['vMix']],['network','Network outputs',['MQTT','Webhook']],['files','Files',['Files']],['advanced','Advanced',['Advanced']]];
-const SRC={scorelink:'ScoreBot / ScoreLinkII (USB)',serial:'Serial or USB (incl. ScoreBridge on USB, 115200)',tcp:'Network (ScoreBridge, serial server)',demo:'Demo: simulated game (not saved)',replay:'Replay a capture (not saved)'};
-const SHOW={port:['scorelink','serial'],baud:['scorelink','serial'],'scorelink.probe_on_start':['scorelink'],'scorelink.send_config_on_start':['scorelink'],'tcp.host':['tcp'],'tcp.port':['tcp'],replay_file:['replay']};
+const SRC={scorelink:'ScoreBot / ScoreLinkII (USB)',serial:'Serial or USB (incl. ScoreBridge on USB, 115200)',tcp:'Network (ScoreBridge, serial server)',cloud:'ScoreBridge Cloud (over the internet)',demo:'Demo: simulated game (not saved)',replay:'Replay a capture (not saved)'};
+const SHOW={port:['scorelink','serial'],baud:['scorelink','serial'],'scorelink.probe_on_start':['scorelink'],'scorelink.send_config_on_start':['scorelink'],'tcp.host':['tcp'],'tcp.port':['tcp'],'cloud.bridge':['cloud'],replay_file:['replay']};
 const HIDE=new Set(['setup_done','output_all_fields']);let SEC=lsGet('sr_sec')||'input';
 function sid(p){return 'set_'+p.replace(/\./g,'_');}
 function openSettings(sec){if(sec){SEC=sec;lsSet('sr_sec',sec);}showTab('settings');}
@@ -2526,7 +2569,7 @@ class App:
             protocols = sorted(scoreboards.protocols())
         except Exception:
             protocols = []
-        return {"source": ["scorelink", "serial", "tcp", "demo", "replay"], "sport": self.sports.names(),
+        return {"source": ["scorelink", "serial", "tcp", "cloud", "demo", "replay"], "sport": self.sports.names(),
                 "mqtt.mode": ["broker", "client"], "replay_file": list_captures(),
                 "scoreboard.protocol": [""] + protocols}
 
@@ -3084,8 +3127,10 @@ def main():
     ap.add_argument("--port", help="serial port (COM5, /dev/cu.usbmodem...) - default auto")
     ap.add_argument("--baud", type=int, help="scoreboard data baud (default 19200)")
     ap.add_argument("--sport", help="football, basketball, soccer, baseball, volleyball, hockey_lacrosse, ...")
-    ap.add_argument("--source", choices=["scorelink", "serial", "tcp", "demo", "replay"],
+    ap.add_argument("--source", choices=["scorelink", "serial", "tcp", "cloud", "demo", "replay"],
                     help="scorelink = ScoreBot over USB; serial = plain USB-serial cable to the console")
+    ap.add_argument("--cloud-bridge", metavar="ID", help="read this ScoreBridge (sb-...) through ScoreBridge Cloud "
+                    "(token: cloud.token in the config or env SCOREREADER_CLOUD_TOKEN)")
     ap.add_argument("--demo", action="store_true", help="fake football game (test vMix without hardware)")
     ap.add_argument("--vmix", action="store_true", help="enable vMix TCP push (input name in config)")
     ap.add_argument("--vmix-input", help="vMix title input name/number")
@@ -3122,6 +3167,9 @@ def main():
         cfg["sport"] = a.sport
     if a.source:
         cfg["source"] = a.source
+    if a.cloud_bridge:
+        cfg["source"] = "cloud"
+        cfg.setdefault("cloud", {})["bridge"] = a.cloud_bridge
     if a.demo:
         cfg["source"] = "demo"
     if a.replay:

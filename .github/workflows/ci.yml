@@ -27,8 +27,24 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt -r requirements-dev.txt
-      - run: python -m pyflakes scorereader.py sportzcast_mqtt.py discovery.py bridgecfg.py menubar.py scoreboards
+      - run: python -m pyflakes scorereader.py sportzcast_mqtt.py discovery.py bridgecfg.py cloudlink.py menubar.py scoreboards
       - run: python -m pytest -q
+
+  cloud:
+    # ScoreBridge Cloud (cloud/): Lambda tests against moto, and the CDK stack synthesized with the AWS Solutions
+    # security rules (cdk-nag). Nothing is deployed from CI.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python -m pip install -r cloud/requirements-dev.txt
+      - run: python -m pyflakes cloud/lambdas cloud/stack cloud/tools cloud/tests cloud/app.py
+      - run: python -m pytest -q cloud/tests
 
   build:
     needs: test
@@ -72,7 +88,7 @@ jobs:
         shell: bash
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
-          COMMON=(--noconfirm --name ScoreReader --hidden-import sportzcast_mqtt --hidden-import discovery --hidden-import bridgecfg --collect-submodules scoreboards
+          COMMON=(--noconfirm --name ScoreReader --hidden-import sportzcast_mqtt --hidden-import discovery --hidden-import bridgecfg --hidden-import cloudlink --collect-submodules scoreboards
                   --add-data "daktronics_fields.json${SEP}." --add-data "scoreboards/catalog.json${SEP}scoreboards"
                   --add-data "assets${SEP}assets")
           if [ "$RUNNER_OS" = "macOS" ]; then
