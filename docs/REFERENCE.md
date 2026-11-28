@@ -132,6 +132,7 @@ ScoreReader only needs the console's raw bytes, so other hardware can stand in f
   - Over Ethernet or Wi-Fi: the setup finds it by itself. By hand: **Source: Network**, the bridge's name or IP, port **10001**.
   - Over USB: set **Source: Serial** at **115200**.
   - The console's speed and polarity are set on the bridge's own web page.
+  - Over the internet (**ScoreBridge Cloud**, firmware 1.2+, not deployed yet): **Source: ScoreBridge Cloud**, the bridge id from its label (`sb-` and 12 letters/digits), and a ScoreReader token from the cloud account in `scorereader_config.json` → `cloud.token` (or the `SCOREREADER_CLOUD_TOKEN` environment variable; the dashboard never shows it). Design and security: [CLOUD.md](CLOUD.md).
 - **Nano bridge** (`hardware/nano-bridge/`): an Arduino Nano and an H11L1 optocoupler, for current-loop consoles. Set **Source: Serial** at **115200**.
 
 On these, ScoreReader can't set up the input for a brand automatically the way it does for the ScoreBot. Set the speed and polarity on the device itself. Brands the ScoreBot's own chip decodes (Nevco, Daktronics All Sport 4000, Fair-Play MP-69/70) still need the ScoreBot.
@@ -166,11 +167,11 @@ Daktronics current-loop boards can be wired differently. To point a field at the
 ## Command line
 
 ```
-scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink|serial|tcp|demo|replay]
+scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink|serial|tcp|cloud|demo|replay]
                [--scoreboard ID] [--list-scoreboards]
                [--vmix] [--vmix-input NAME] [--http-port 8765] [--mqtt-bot N] [--no-mqtt]
                [--list-ports] [--probe] [--configure-bot] [--sniff [SECONDS]] [--replay FILE]
-               [--fresh] [--demo] [--version]
+               [--cloud-bridge sb-…] [--fresh] [--demo] [--version]
 ```
 
 | Option | Use |
@@ -184,6 +185,7 @@ scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink
 | `--list-scoreboards` | every supported brand/sport ID |
 | `--scoreboard ID` | use that brand/sport for this session only (Settings saves it) |
 | `--source serial` | no bot: a plain USB-serial adapter on the console's J6 RTD port |
+| `--cloud-bridge sb-a8032a123456` | read that ScoreBridge through ScoreBridge Cloud (token: `cloud.token` or `SCOREREADER_CLOUD_TOKEN`) |
 | `--fresh` | forget remembered board values (only used with "Remember board values" on) |
 
 Command-line options apply to that session only and are never saved.

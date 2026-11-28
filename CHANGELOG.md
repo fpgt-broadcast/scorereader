@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **ScoreBridge Cloud (new, not deployed yet):** a ScoreBridge can send its console data over the internet, so ScoreReader doesn't have to be on the gym's network. New **Source: ScoreBridge Cloud** (bridge id + token, `--cloud-bridge`), the AWS stack in `cloud/` (IoT Core, relay, accounts API with 2FA sign-in, pairing codes, tokens, alarms) and a factory tool that gives each bridge its own certificate. Design and security: `docs/CLOUD.md`.
+- **ScoreBridge firmware 1.2.0** (needs compiling before flashing): optional cloud link over TLS on port 443 (outbound only), its own device key made on the board, "Cloud" status and on/off on its settings page.
+
 ## 2.3.0 — 2026-11-27
 - **Security:** the dashboard only answers to an IP address, `localhost`, a plain computer name or a `.local` name (others get 421), so a web page can't reach it by pointing its own domain at your network. Add other names with `SCOREREADER_ALLOWED_HOSTS`.
 - **Security:** device search and ScoreBridge network settings can only be started from ScoreReader's own dashboard, not by another website open in the same browser. ScoreBridge addresses are checked before use.

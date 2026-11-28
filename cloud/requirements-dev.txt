@@ -1,0 +1,7 @@
+-r requirements.txt
+boto3>=1.40
+moto>=5.2,<6
+cryptography>=44
+pytest>=8
+pyflakes>=3
+pyserial>=3.5

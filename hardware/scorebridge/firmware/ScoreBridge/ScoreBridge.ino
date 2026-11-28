@@ -5,6 +5,7 @@
 // USB port (ScoreReader's "Serial" source at 115200). Configure it from its web page (http://scorebridge.local/
 // or its IP address), or from ScoreReader: GET/POST /api/network on the network, "@SB" command lines on USB
 // (see handleUsbLine below). Builds with the Arduino-ESP32 core 2.0.x or 3.x (PlatformIO: see ../platformio.ini).
+// Firmware 1.2 adds the optional ScoreBridge Cloud link (cloud.h): the same bytes, out to AWS IoT Core over TLS.
 //
 // Pins (carrier board v1.0): current loop IO35, RS-232 IO14, RS-485 IO4; LEDs NET IO32, CLIENT IO33, DATA IO2.
 
@@ -17,7 +18,7 @@
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 
-#define FW_VERSION "1.1.1"
+#define FW_VERSION "1.2.0"
 
 // ---------------------------------------------------------------- hardware
 static const int PIN_IN_CL = 35;
@@ -267,6 +268,8 @@ void sendToClients(const uint8_t *buf, size_t n) {
   }
 }
 
+#include "cloud.h"
+
 // ---------------------------------------------------------------- network settings (web API and USB commands)
 String netJson() {
   String j = "{";
@@ -342,7 +345,9 @@ void handleUsbLine(String line) {
   int sp = cmd.indexOf(' ');
   String verb = sp < 0 ? cmd : cmd.substring(0, sp);
   if (verb == "GET") {
-    usbReply("{\"ok\":true,\"network\":" + netJson() + "}");
+    usbReply("{\"ok\":true,\"network\":" + netJson() + ",\"cloud\":" + cloudJson() + "}");
+  } else if (verb == "CSR" || verb == "CERT" || verb == "CLOUD") {
+    handleCloudUsb(verb, " " + (sp < 0 ? String("") : cmd.substring(sp + 1)));
   } else if (verb == "NET") {
     String args = " " + (sp < 0 ? String("") : cmd.substring(sp + 1));
     bool changed = false;
@@ -365,7 +370,7 @@ void pollUsb() {
     if (c == '\n' || c == '\r') {
       if (usbLine.length()) handleUsbLine(usbLine);
       usbLine = "";
-    } else if (usbLine.length() < 300) {
+    } else if (usbLine.length() < 2100) {  // "@SB CERT <base64>" is the longest line
       usbLine += c;
     }
   }
@@ -455,6 +460,7 @@ String statusJson() {
   j += ",\"last_byte_ms\":" + String(lastByteMs ? millis() - lastByteMs : 0);
   j += ",\"uptime_s\":" + String(millis() / 1000);
   j += ",\"recent_hex\":" + jsonStr(hex);
+  j += ",\"cloud\":" + jsonStr(cloudState());
   j += "}";
   return j;
 }
@@ -496,7 +502,11 @@ void handleRoot() {
   h += "</select></div><div><label>&nbsp;</label><label><input type=checkbox name=invert id=invert value=1" +
        String(cfg.invert ? " checked" : "") + ">Invert signal (current loop usually needs this)</label></div></div>";
   h += "<label><input type=checkbox name=usb value=1" + String(cfg.usbMirror ? " checked" : "") +
-       ">Also send the data to USB (115200 baud)</label></section>";
+       ">Also send the data to USB (115200 baud)</label>";
+  if (cloudProvisioned())
+    h += "<input type=hidden name=cloudform value=1><label><input type=checkbox name=cloud value=1" +
+         String(cloud.on ? " checked" : "") + ">Also send the data to ScoreBridge Cloud (" + esc(cloud.thing) + ")</label>";
+  h += "</section>";
   h += "<section><h2>Network</h2><div class=row>";
   h += "<div><label>Name (name.local)</label><input name=host value=\"" + esc(cfg.hostname) + "\"></div>";
   h += "<div><label>TCP port for ScoreReader</label><input name=port type=number value=" + String(cfg.tcpPort) + "></div>";
@@ -517,7 +527,7 @@ void handleRoot() {
          "['ScoreReader',j.clients.length?j.clients.join(', '):'none connected'],"
          "['Input',j.input+' '+j.baud+' '+j.format+(j.invert?' inverted':'')],"
          "['Data',j.bytes+' bytes, '+j.bytes_per_sec+' B/s'+(j.bytes?', last '+(j.last_byte_ms/1000).toFixed(1)+' s ago':'')],"
-         "['TCP port',j.tcp_port],['Last bytes','<code>'+(j.recent_hex||'-')+'</code>'],['Firmware',j.version+', up '+j.uptime_s+' s']];"
+         "['TCP port',j.tcp_port],['Cloud',j.cloud],['Last bytes','<code>'+(j.recent_hex||'-')+'</code>'],['Firmware',j.version+', up '+j.uptime_s+' s']];"
          "st.innerHTML=r.map(x=>'<div>'+x[0]+'</div><div>'+x[1]+'</div>').join('')}catch(e){}}s();setInterval(s,1000)</script>");
   h += F("</main></body></html>");
   web.send(200, "text/html", h);
@@ -550,6 +560,11 @@ void handleSave() {
   if (web.arg("appass").length() >= 8) cfg.apPass = web.arg("appass");
   if (web.arg("admin").length()) cfg.adminPass = web.arg("admin");
   saveSettings();
+  if (web.hasArg("cloudform") && cloudProvisioned() && cloud.on != web.hasArg("cloud")) {
+    cloud.on = web.hasArg("cloud");
+    saveCloud();
+    cloudStop();  // loop() starts it again when on
+  }
   startInput();
   bool reboot = oldNet != cfg.hostname + cfg.tcpPort + cfg.ip + cfg.mask + cfg.gateway + cfg.dns + cfg.ssid;
   web.sendHeader("Location", "/");
@@ -633,6 +648,8 @@ void setup() {
   logln(String("\nScoreBridge ") + FW_VERSION);
   startInput();
   startNetwork();
+  configTime(0, 0, "pool.ntp.org", "time.google.com");  // for logs; TLS works without it
+  cloudSetup();
   startWeb();
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   esp_task_wdt_config_t wdt = {.timeout_ms = 15000, .idle_core_mask = 0, .trigger_panic = true};
@@ -665,6 +682,7 @@ void loop() {
         recentLen = keep + n;
       }
       sendToClients(buf, n);
+      cloudPush(buf, n);
       if (cfg.usbMirror) Serial.write(buf, n);
     }
   }
@@ -682,6 +700,7 @@ void loop() {
     ESP.restart();
   }
   manageAccessPoint();
+  cloudLoop();
   updateLeds();
   if (!bootsCleared && now - bootMs > 8000) {  // ran long enough: this wasn't a reset gesture
     prefs.begin("sb", false);

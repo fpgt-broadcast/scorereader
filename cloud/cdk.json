@@ -1,0 +1,12 @@
+{
+  "app": "python3 app.py",
+  "watch": {"include": ["**"], "exclude": ["README.md", "cdk*.json", "tests", "**/__pycache__"]},
+  "context": {
+    "domain": "cloud.scorereaders.com",
+    "region": "us-east-1",
+    "alertEmail": "",
+    "deviceDefender": "true",
+    "cloudTrail": "true",
+    "allowSignUp": "false"
+  }
+}
