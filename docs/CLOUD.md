@@ -86,7 +86,7 @@ The thing name is `sb-` plus the bridge's Ethernet MAC address in lower-case hex
 
 ## Deploying
 
-See [`cloud/README.md`](../cloud/README.md). In short: an AWS account, `cdk bootstrap`, `cdk deploy -c alertEmail=…`, then add the DNS records ACM asks for at the DNS host of `scorereaders.com`. **Nothing has been deployed; it needs Jack's AWS account and DNS access.**
+See [`cloud/README.md`](../cloud/README.md). In short: an AWS account, `cdk bootstrap`, `cdk deploy -c alertEmail=…`, then add the DNS records ACM asks for in Cloudflare (where `scorereaders.com` will live), as "DNS only" records, not proxied. The domain isn't registered yet; the stack also deploys without it (`-c domain=`) on AWS's own endpoint names. **Nothing has been deployed; it needs Jack's AWS account and DNS access.**
 
 Rough monthly cost with a handful of bridges: WAF ~$9, KMS key $1, Secrets Manager $0.40, CloudTrail S3 storage cents, Cognito Plus ~$0.02 per active user, IoT Core + Lambda + API Gateway about $0.20 per 3-hour game per bridge with one ScoreReader. Device Defender audit is about $0.0013 per device per month.
 

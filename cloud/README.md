@@ -19,7 +19,7 @@ python -m pytest -q cloud/tests
 
 ## Deploy (not done yet)
 
-You need: an AWS account (a fresh one just for this is best), the AWS CLI signed in as an admin of it, Node.js, and access to the DNS of `scorereaders.com`.
+You need: an AWS account (a fresh one just for this is best), the AWS CLI signed in as an admin of it, Node.js, and the `scorereaders.com` domain on Cloudflare (the plan: registered and DNS-hosted there). Until the domain exists, deploy with `-c domain=` (empty): everything works on AWS's own endpoint names, and the custom names can be added later with a second deploy (bridges provisioned before that keep the AWS endpoint until re-provisioned or sent `@SB CLOUD ep=…` over USB).
 
 ```bash
 cd cloud
@@ -29,8 +29,8 @@ cdk bootstrap aws://<account-id>/us-east-1
 cdk deploy -c account=<account-id> -c alertEmail=<you@example.com>
 ```
 
-1. **DNS:** while it deploys, ACM waits for proof that you own the domain. The certificate in the AWS console (Certificate Manager) lists CNAME records: add them at the DNS host of `scorereaders.com` (Shopify's DNS settings if the domain is managed there). The deploy carries on once they're seen.
-2. **Point the names at AWS:** after the deploy, add CNAME records:
+1. **DNS (Cloudflare):** while it deploys, ACM waits for proof that you own the domain. The certificate in the AWS console (Certificate Manager) lists CNAME records: add them in Cloudflare → DNS with the proxy **off** (grey cloud, "DNS only"). The deploy carries on once they're seen.
+2. **Point the names at AWS:** after the deploy, add CNAME records in Cloudflare, also **DNS only** (an orange-cloud proxy breaks them: the bridges' MQTT and their device certificates have to reach AWS directly, and AWS serves its own certificate for these names):
    - `devices.cloud` → the IoT custom domain's target (`aws iot describe-domain-configuration --domain-configuration-name scorebridge-devices`, or IoT console → Settings → Domain configurations)
    - `relay.cloud` and `api.cloud` → the "API Gateway domain name" targets (API Gateway console → Custom domain names)
 3. **Confirm the alarm email** AWS sends.
