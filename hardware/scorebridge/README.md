@@ -145,7 +145,8 @@ The DB9 is male, with the pins like a PC serial port for RS-232:
 | 8 | RS-485 / 422 B (−) | |
 
 - **Current loop:** the H11L1 isolates this input from everything else, so the console's loop and your network equipment never share a ground.
-  - **Measure the port first:** a regulated 20 mA loop is what it expects (the 100 Ω resistor limits the current otherwise).
+  - **Measure the port first:** DC volts across + and −. Daktronics All Sport outputs read 8–14 V. R3 (1 kΩ) keeps the optocoupler at about 4–13 mA from 5 to 14 V, and on a regulated 20 mA loop it still passes enough to switch. (The first design had 100 Ω: on a 9 V+ output that isn't current-limited, that's over the H11L1's 60 mA maximum, so fit 1 kΩ.)
+  - **Daktronics All Sport Pro / other 1/4" scoreboard jacks:** a 1/4" TRS plug, tip → pin 1, ring → pin 6, sleeve unconnected. To share the jack with a wired scoreboard, use a TRS Y-splitter (the bridge is in parallel with the board and takes about 10 mA). See `docs/REFERENCE.md` › Daktronics All Sport Pro.
   - **If there's no data:** swap the + and − wires, or flip **Invert**.
 - **Reusing the Sportzcast fan-out cable:** use a meter to find which DB9 pin goes to each plug on the fan-out. If they differ from the table, change `DB9_PINS` in `pcb/design.py` and rebuild *before* ordering boards, and the cable plugs straight in.
 - **ScoreBot-decoded brands won't work:** brands where the ScoreBot's own chip decodes the data (Nevco, Daktronics All Sport 4000, Fair-Play MP-69/70) still need the ScoreBot. ScoreBridge passes raw bytes; Daktronics All Sport 5000, Electro-Mech and Colorado Timing are all raw.

@@ -62,7 +62,7 @@ LOG_DIR = os.path.join(DATA_DIR, "logs")
 SCORELINK_VID, SCORELINK_PID = 0x04D8, 0x00DD
 
 DEFAULT_CONFIG = {
-    "source": "scorelink",          # scorelink | serial | tcp | demo
+    "source": "scorelink",          # scorelink | serial | tcp | udp | demo
     "port": "auto",                 # auto | COM5 | /dev/cu.usbmodem1101 ...
     "baud": 19200,                  # scoreboard data baud (Daktronics All Sport 5000 = 19200)
     "sport": "football",
@@ -80,6 +80,9 @@ DEFAULT_CONFIG = {
         "configured_for": "",           # brand/wiring the bot was last configured for (set automatically)
     },
     "tcp": {"host": "", "port": 0},     # for serial-to-ethernet converters
+    # UDP listener, e.g. a Daktronics All Sport Pro "TV feed" / RTD data source sent over the network.
+    # group = multicast address to join (blank for broadcast or unicast to this computer).
+    "udp": {"port": 0, "group": ""},
     "http_port": 8765,
     "vmix": {
         "enabled": False,
@@ -235,6 +238,8 @@ SETTINGS = {
     "baud": ("Data source", "Baud", "int", "reader"),
     "tcp.host": ("Data source", "TCP host", "str", "reader"),
     "tcp.port": ("Data source", "TCP port", "port", "reader"),
+    "udp.port": ("Data source", "UDP port to listen on", "port", "reader"),
+    "udp.group": ("Data source", "Multicast group (blank = broadcast / unicast)", "str", "reader"),
     "replay_file": ("Data source", "Capture to replay", "choice", "reader"),
     "scorelink.probe_on_start": ("Data source", "Ask the bot for its settings at start", "bool", "reader"),
     "scorelink.send_config_on_start": ("Data source", "Re-send the bot configuration at start", "bool", "reader"),
@@ -1199,6 +1204,25 @@ def scorelink_session(cfg, ser, mcp, send_config: bool, probe: bool, commands=No
     return info
 
 
+def udp_socket(port: int, group: str = "") -> socket.socket:
+    """A UDP socket bound to `port` on every interface, joined to multicast `group` if given."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("", port))
+        if group:
+            import ipaddress
+
+            if not ipaddress.IPv4Address(group).is_multicast:
+                raise ValueError(f"{group} isn't a multicast address (224.0.0.0 to 239.255.255.255)")
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                         socket.inet_aton(group) + socket.inet_aton("0.0.0.0"))
+    except Exception:
+        s.close()
+        raise
+    return s
+
+
 class Reader(threading.Thread):
     def __init__(self, cfg, decoder: DaktronicsRTD, stop: threading.Event, cl=None, vendor=None, bot=None):
         """vendor: a scoreboards Protocol for the chosen brand/sport (None = built-in Daktronics decoders).
@@ -1285,6 +1309,8 @@ class Reader(threading.Thread):
                         self.run_replay()
                     elif src == "tcp":
                         self.run_tcp()
+                    elif src == "udp":
+                        self.run_udp()
                     else:
                         self.run_serial(scorelink=(src == "scorelink"))
                 except Exception as e:
@@ -1394,6 +1420,30 @@ class Reader(threading.Thread):
                     continue
                 if not data:
                     raise ConnectionError("TCP source closed")
+                self._record(data)
+                self._feed(data)
+
+    def run_udp(self):
+        """Listen for datagrams (All Sport Pro TV feed / RTD data source) and decode them like serial bytes."""
+        port = int(get_path(self.cfg, "udp.port", 0) or 0)
+        group = str(get_path(self.cfg, "udp.group", "") or "").strip()
+        if not 0 < port < 65536:
+            raise ValueError("Set the UDP port (Settings > Scoreboard input) to the All Sport Pro data source port")
+        with udp_socket(port, group) as s:
+            s.settimeout(1)
+            where = f"udp :{port}" + (f" group {group}" if group else "")
+            STATUS.set_source("connected", f"{where} (waiting for data)")
+            got = False
+            while not self.stop.is_set():
+                try:
+                    data, addr = s.recvfrom(65535)
+                except socket.timeout:
+                    continue
+                if not data:
+                    continue
+                if not got:
+                    got = True
+                    STATUS.set_source("connected", f"{where} from {addr[0]}")
                 self._record(data)
                 self._feed(data)
 
@@ -1910,9 +1960,9 @@ function showTab(t){TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.t);};
 
 /* ---------- home ---------- */
-const SRCNAME={scorelink:'Sportzcast ScoreBot (USB)',serial:'Serial / USB',tcp:'Network',demo:'Demo game',replay:'Replay'};
+const SRCNAME={scorelink:'Sportzcast ScoreBot (USB)',serial:'Serial / USB',tcp:'Network',udp:'All Sport Pro network feed',demo:'Demo game',replay:'Replay'};
 function inputTitle(s){if(s.source=='tcp'){const h=s.tcp.host||'';return (s.tcp.port==10001||/scorebridge/i.test(h)?'ScoreBridge · ':'Network · ')+h;}
- if(s.source=='serial')return 'Serial · '+(s.port||'auto');return SRCNAME[s.source]||s.source;}
+ if(s.source=='serial')return 'Serial · '+(s.port||'auto');if(s.source=='udp')return 'Network feed · UDP '+((s.udp||{}).port||'?');return SRCNAME[s.source]||s.source;}
 function ageTxt(a){if(a==null)return 'not read yet';if(a<2)return 'read just now';if(a<90)return 'read '+Math.round(a)+' s ago';if(a<5400)return 'read '+Math.round(a/60)+' min ago';return 'not read lately';}
 function readDot(a){return a==null?'':(a<15?'g':'y');}
 function setDot(id,c){$(id).className='dot'+(c?' '+c:'');}
@@ -2023,8 +2073,8 @@ async function startReplay(){await postSettings({source:'replay',replay_file:$('
 
 /* ---------- settings ---------- */
 const SECTIONS=[['input','Scoreboard input',['Data source','Scoreboard']],['vmix','vMix',['vMix']],['network','Network outputs',['MQTT','Webhook']],['files','Files',['Files']],['advanced','Advanced',['Advanced']]];
-const SRC={scorelink:'ScoreBot / ScoreLinkII (USB)',serial:'Serial or USB (incl. ScoreBridge on USB, 115200)',tcp:'Network (ScoreBridge, serial server)',demo:'Demo: simulated game (not saved)',replay:'Replay a capture (not saved)'};
-const SHOW={port:['scorelink','serial'],baud:['scorelink','serial'],'scorelink.probe_on_start':['scorelink'],'scorelink.send_config_on_start':['scorelink'],'tcp.host':['tcp'],'tcp.port':['tcp'],replay_file:['replay']};
+const SRC={scorelink:'ScoreBot / ScoreLinkII (USB)',serial:'Serial or USB (incl. ScoreBridge on USB, 115200)',tcp:'Network (ScoreBridge, serial server)',udp:'Network feed (Daktronics All Sport Pro, UDP)',demo:'Demo: simulated game (not saved)',replay:'Replay a capture (not saved)'};
+const SHOW={port:['scorelink','serial'],baud:['scorelink','serial'],'scorelink.probe_on_start':['scorelink'],'scorelink.send_config_on_start':['scorelink'],'tcp.host':['tcp'],'tcp.port':['tcp'],'udp.port':['udp'],'udp.group':['udp'],replay_file:['replay']};
 const HIDE=new Set(['setup_done','output_all_fields']);let SEC=lsGet('sr_sec')||'input';
 function sid(p){return 'set_'+p.replace(/\./g,'_');}
 function openSettings(sec){if(sec){SEC=sec;lsSet('sr_sec',sec);}showTab('settings');}
@@ -2131,9 +2181,10 @@ function wRender(){wSteps();const b=$('wbody');const s=W.step;
   h+=`<div class="reveal ${su?'open':''}"><div><div style="padding:4px 6px 8px">${su?wUsbNet(su):''}</div></div></div>`;
   h+=`<div class="dev ${W.other?'sel':''}" onclick="W.other=true;wRender()"><div class="ic">＋</div><div class="t"><div>Other</div><div class="mut small">Type a network address, pick a serial port, or try the demo game</div></div></div>`;
   h+=`<div class="reveal ${W.other?'open':''}"><div><div style="padding:6px 4px 0">
-   <label class="f"><span>Connection</span><select id="w_os" onchange="wOther()"><option value="tcp">Network address (ScoreBridge, serial-to-Ethernet box)</option><option value="serial">Serial port (USB-serial cable, ScoreBridge on USB)</option><option value="scorelink">Sportzcast ScoreBot (ScoreLinkII), auto-detect</option><option value="demo">Demo game (not saved)</option></select></label>
+   <label class="f"><span>Connection</span><select id="w_os" onchange="wOther()"><option value="tcp">Network address (ScoreBridge, serial-to-Ethernet box)</option><option value="serial">Serial port (USB-serial cable, ScoreBridge on USB)</option><option value="udp">Daktronics All Sport Pro network feed (UDP)</option><option value="scorelink">Sportzcast ScoreBot (ScoreLinkII), auto-detect</option><option value="demo">Demo game (not saved)</option></select></label>
    <div id="w_tcp" style="display:flex;gap:10px"><label class="f" style="flex:3"><span>Address</span><input id="w_host" placeholder="scorebridge.local or 192.168.1.50" value="${esc(S.values['tcp.host']||'')}"></label><label class="f" style="flex:1"><span>Port</span><input id="w_port" value="${esc(S.values['tcp.port']||10001)}"></label></div>
    <div id="w_ser" hidden style="display:flex;gap:10px"><label class="f" style="flex:3"><span>Port</span><select id="w_sp">${S.ports.map(p=>`<option value="${esc(p.device)}">${esc(p.device)} · ${esc(p.description)}</option>`).join('')||'<option value="">no serial ports found</option>'}</select></label><label class="f" style="flex:1"><span>Baud</span><select id="w_baud"><option>115200</option><option>19200</option><option>9600</option><option>38400</option></select></label></div>
+   <div id="w_udp" hidden style="display:flex;gap:10px"><label class="f" style="flex:1"><span>UDP port</span><input id="w_uport" placeholder="from the All Sport Pro data source" value="${esc(S.values['udp.port']||'')}"></label><label class="f" style="flex:1"><span>Multicast group (optional)</span><input id="w_ugroup" placeholder="blank for broadcast" value="${esc(S.values['udp.group']||'')}"></label></div>
   </div></div></div>`;
   const chosen=W.other||(d&&d.length&&W.sel!=null);const tonet=su&&W.usbnet=='net';
   h+=`<div class="wfoot"><span class="mut small">A ScoreBridge is found by its name on the network (mDNS), then by a quick scan for port 10001.</span>${tonet?`<button class="primary" id="w_unbtn" ${W.un&&W.un.ok?'':'disabled'} onclick="wUsbNetSave()">Save to ScoreBridge and continue →</button>`:`<button class="primary" ${chosen?'':'disabled'} onclick="wUse()">${W.other?'Use this':d&&W.sel!=null&&d[W.sel]?'Use '+esc(d[W.sel].title.split(' · ')[0]):'Next'} →</button>`}</div>`;
@@ -2192,11 +2243,12 @@ async function wUsbNetSave(){const v=bnetValues('wn',W.un.network.hostname);cons
  if(!w.found){m.className='bad small';m.textContent=`Saved, but it didn't answer at ${r.address}. Check the Ethernet cable, or keep using USB for now.`;b.disabled=false;return;}
  const s=await postSettings({source:'tcp','tcp.host':r.address,'tcp.port':String(r.network.tcp_port||10001)});
  if(s.ok){await getSettings();wGo(2);}}
-function wOther(){const v=$('w_os').value;$('w_tcp').hidden=v!='tcp';$('w_ser').hidden=v!='serial';}
+function wOther(){const v=$('w_os').value;$('w_tcp').hidden=v!='tcp';$('w_ser').hidden=v!='serial';$('w_udp').hidden=v!='udp';}
 async function wUse(){let ch;
  if(W.other){const v=$('w_os').value;
-  ch=v=='tcp'?{source:'tcp','tcp.host':$('w_host').value.trim(),'tcp.port':$('w_port').value.trim()}:v=='serial'?{source:'serial',port:$('w_sp').value,baud:$('w_baud').value}:v=='scorelink'?{source:'scorelink',port:'auto'}:{source:'demo'};
-  if(v=='tcp'&&!ch['tcp.host']){toast('Type the address');return;}}
+  ch=v=='tcp'?{source:'tcp','tcp.host':$('w_host').value.trim(),'tcp.port':$('w_port').value.trim()}:v=='udp'?{source:'udp','udp.port':$('w_uport').value.trim(),'udp.group':$('w_ugroup').value.trim()}:v=='serial'?{source:'serial',port:$('w_sp').value,baud:$('w_baud').value}:v=='scorelink'?{source:'scorelink',port:'auto'}:{source:'demo'};
+  if(v=='tcp'&&!ch['tcp.host']){toast('Type the address');return;}
+  if(v=='udp'&&!ch['udp.port']){toast('Type the port set in the All Sport Pro data source');return;}}
  else ch=W.devs[W.sel].settings;
  const r=await postSettings(ch);if(r.ok){await getSettings();wGo(2);}}
 function wEvents(br){const ev={};br.sports.forEach(x=>(ev[x.event||'Other']=ev[x.event||'Other']||[]).push(x));return ev;}
@@ -2526,7 +2578,7 @@ class App:
             protocols = sorted(scoreboards.protocols())
         except Exception:
             protocols = []
-        return {"source": ["scorelink", "serial", "tcp", "demo", "replay"], "sport": self.sports.names(),
+        return {"source": ["scorelink", "serial", "tcp", "udp", "demo", "replay"], "sport": self.sports.names(),
                 "mqtt.mode": ["broker", "client"], "replay_file": list_captures(),
                 "scoreboard.protocol": [""] + protocols}
 
@@ -2799,6 +2851,7 @@ class App:
             "outputs": self.outputs_json(),
             "setup_done": bool(self.cfg.get("setup_done")),
             "tcp": {"host": get_path(self.cfg, "tcp.host", ""), "port": get_path(self.cfg, "tcp.port", 0)},
+            "udp": {"port": get_path(self.cfg, "udp.port", 0), "group": get_path(self.cfg, "udp.group", "")},
             "port": self.cfg.get("port"),
             "record_raw": bool(self.cfg.get("record_raw")),
             "version": __version__,
@@ -3084,8 +3137,10 @@ def main():
     ap.add_argument("--port", help="serial port (COM5, /dev/cu.usbmodem...) - default auto")
     ap.add_argument("--baud", type=int, help="scoreboard data baud (default 19200)")
     ap.add_argument("--sport", help="football, basketball, soccer, baseball, volleyball, hockey_lacrosse, ...")
-    ap.add_argument("--source", choices=["scorelink", "serial", "tcp", "demo", "replay"],
-                    help="scorelink = ScoreBot over USB; serial = plain USB-serial cable to the console")
+    ap.add_argument("--source", choices=["scorelink", "serial", "tcp", "udp", "demo", "replay"],
+                    help="scorelink = ScoreBot over USB; serial = plain USB-serial cable to the console; "
+                         "udp = All Sport Pro network feed (see --udp-port)")
+    ap.add_argument("--udp-port", type=int, metavar="PORT", help="UDP port for --source udp; this session only")
     ap.add_argument("--demo", action="store_true", help="fake football game (test vMix without hardware)")
     ap.add_argument("--vmix", action="store_true", help="enable vMix TCP push (input name in config)")
     ap.add_argument("--vmix-input", help="vMix title input name/number")
@@ -3122,6 +3177,8 @@ def main():
         cfg["sport"] = a.sport
     if a.source:
         cfg["source"] = a.source
+    if a.udp_port:
+        cfg["udp"]["port"] = a.udp_port
     if a.demo:
         cfg["source"] = "demo"
     if a.replay:

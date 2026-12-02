@@ -10,6 +10,7 @@ The details behind the [README](../README.md): outputs, settings, the command li
 - [Dashboard and first-run setup](#dashboard-and-first-run-setup)
 - [Scoreboard brands](#scoreboard-brands)
 - [Without a ScoreBot](#without-a-scorebot)
+- [Daktronics All Sport Pro](#daktronics-all-sport-pro)
 - [Fixing a value that reads wrong (`custom_fields`)](#fixing-a-value-that-reads-wrong-custom_fields)
 - [Mac, Linux and Raspberry Pi details](#mac-linux-and-raspberry-pi-details)
 - [Command line](#command-line)
@@ -136,6 +137,22 @@ ScoreReader only needs the console's raw bytes, so other hardware can stand in f
 
 On these, ScoreReader can't set up the input for a brand automatically the way it does for the ScoreBot. Set the speed and polarity on the device itself. Brands the ScoreBot's own chip decodes (Nevco, Daktronics All Sport 4000, Fair-Play MP-69/70) still need the ScoreBot.
 
+## Daktronics All Sport Pro
+
+The All Sport Pro (the tablet-run interface box that replaces the All Sport 5000 console) can feed ScoreReader in two ways. Neither has been tried on a real All Sport Pro yet, so record a capture (**Record raw bytes**) the first time and keep it.
+
+**1. The SCOREBOARD 1/4" jack, through a ScoreBridge.** This is the current-loop line the box uses to drive wired scoreboards. Daktronics documents the jack as tip = loop +, ring = loop −, sleeve = ground, with 8–14 V DC across tip and ring on the All Sport consoles.
+- **Cable:** a 1/4" **TRS** (stereo) plug to the ScoreBridge DB9: **tip → pin 1**, **ring → pin 6**, sleeve not connected. If the jack already goes to the scoreboard, use a 1/4" TRS Y-splitter so the board and the bridge share it; if the scoreboards are wireless (the antenna on the box), the jack is free.
+- **ScoreBridge:** the **Daktronics current loop** preset. No bytes, or garbage: swap tip and ring, or flip **Invert**.
+- **ScoreReader:** leave the brand on **Daktronics All Sport 5000**. The box drives the same fixed-digit scoreboards as the All Sport 5000, so the `55 AA` frames should be the same, probably including the sport code (6601 football, 7601 soccer). If the Diagnostics tab shows `55 AA` frames but no sport, set **Sport** by hand.
+- Before plugging in, measure the jack with a meter (DC volts, tip to ring). Expect roughly 5–14 V. Boards built with R3 = 1 kΩ (the current design) handle that range; a board built with the old 100 Ω R3 can overdrive the optocoupler if the output isn't current-limited, so swap R3 first.
+
+**2. Over the network, no hardware ("TV feed").** The All Sport Pro can send game data to other devices as a TV feed over UDP (its Data Sources / TV Feeds settings: type Broadcast, Multicast or Unicast, and a port).
+- On the All Sport Pro, add a TV feed for the sport, type **Broadcast** (or **Unicast** to the ScoreReader computer's IP), and note the port. It must be on the same network as the ScoreReader computer.
+- In ScoreReader: **Settings → Scoreboard input → Source: Network feed (Daktronics All Sport Pro, UDP)**, and the same **UDP port**. For a multicast feed, also type the **Multicast group** address. From the command line: `--source udp --udp-port PORT`.
+- Allow ScoreReader through the Windows firewall for that port (Windows asks the first time).
+- ScoreReader decodes what arrives exactly like bytes from a ScoreBot or ScoreBridge: the Daktronics RTD format (`16 … 01 004210…`) and current-loop frames are both recognised. If the Diagnostics tab shows bytes but no values, the feed uses a format ScoreReader doesn't know yet: send the capture (`logs/raw_*.bin`).
+
 ## Fixing a value that reads wrong (`custom_fields`)
 
 Daktronics current-loop boards can be wired differently. To point a field at the right place:
@@ -166,7 +183,7 @@ Daktronics current-loop boards can be wired differently. To point a field at the
 ## Command line
 
 ```
-scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink|serial|tcp|demo|replay]
+scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink|serial|tcp|udp|demo|replay] [--udp-port PORT]
                [--scoreboard ID] [--list-scoreboards]
                [--vmix] [--vmix-input NAME] [--http-port 8765] [--mqtt-bot N] [--no-mqtt]
                [--list-ports] [--probe] [--configure-bot] [--sniff [SECONDS]] [--replay FILE]
@@ -184,6 +201,7 @@ scorereader.py [--port COM5] [--baud 19200] [--sport soccer] [--source scorelink
 | `--list-scoreboards` | every supported brand/sport ID |
 | `--scoreboard ID` | use that brand/sport for this session only (Settings saves it) |
 | `--source serial` | no bot: a plain USB-serial adapter on the console's J6 RTD port |
+| `--source udp --udp-port PORT` | listen for a network feed, such as the Daktronics All Sport Pro TV feed |
 | `--fresh` | forget remembered board values (only used with "Remember board values" on) |
 
 Command-line options apply to that session only and are never saved.

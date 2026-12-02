@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Daktronics All Sport Pro:** new source **Network feed (UDP)** (`--source udp --udp-port PORT`) that listens for the All Sport Pro's TV feed over the network and decodes it like ScoreBot data; optional multicast group. Docs for reading the box's SCOREBOARD 1/4" jack with a ScoreBridge (TRS cable: tip → DB9 pin 1, ring → pin 6). Neither has been tried on a real All Sport Pro yet.
+- **ScoreBridge:** R3 (current-loop input resistor) is now **1 kΩ** instead of 100 Ω, so an 8–14 V All Sport scoreboard output can't overdrive the H11L1. Same footprint, so the ordered PCBs are unchanged; only the part to buy changes.
+
 ## 2.3.0 — 2026-11-27
 - **Security:** the dashboard only answers to an IP address, `localhost`, a plain computer name or a `.local` name (others get 421), so a web page can't reach it by pointing its own domain at your network. Add other names with `SCOREREADER_ALLOWED_HOSTS`.
 - **Security:** device search and ScoreBridge network settings can only be started from ScoreReader's own dashboard, not by another website open in the same browser. ScoreBridge addresses are checked before use.

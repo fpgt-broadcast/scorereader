@@ -92,8 +92,9 @@ part("SW2", "BOOT", "Button_Switch_SMD:SW_Push_1P1T_NO_CK_KMR2", "Switch:SW_Push
      {1: "IO0", 2: "GND"}, "KMR221GLFS")
 
 # --- current-loop input: optocoupler, isolated from everything else
-part("R3", "100", "Resistor_SMD:R_1206_3216Metric", "Device:R", (17.2, 15.4, 0), {1: "CL_P", 2: "CL_PR"},
-     note="1206; limits the LED current if the loop isn't current-regulated")
+part("R3", "1k", "Resistor_SMD:R_1206_3216Metric", "Device:R", (17.2, 15.4, 0), {1: "CL_P", 2: "CL_PR"},
+     note="1206; 1k keeps the opto LED at 4-13 mA on a 5-14 V scoreboard output (All Sport 8-14 V, Pro)"
+          " and draws little when it shares the line with a scoreboard")
 part("D2", "1N4148W", "Diode_SMD:D_SOD-123", "Device:D", (17.2, 18.8, 180), {1: "CL_PR", 2: "CL_N"}, "1N4148W",
      "reverse protection across the opto LED")
 part("U3", "H11L1M", "Package_DIP:DIP-6_W7.62mm", "Isolator:H11L1", (22.0, 15.6, 0),
@@ -153,7 +154,7 @@ PASSIVE_MPN = {
     ("R_0805", "5.1k"): "RC0805FR-075K1L", ("R_0805", "470"): "RC0805FR-07470RL",
     ("R_0805", "10k"): "RC0805FR-0710KL", ("R_0805", "1k"): "RC0805FR-071KL",
     ("R_0805", "120"): "RC0805FR-07120RL", ("R_0805", "47k"): "RC0805FR-0747KL",
-    ("R_0805", "330"): "RC0805FR-07330RL", ("R_1206", "100"): "RC1206FR-07100RL",
+    ("R_0805", "330"): "RC0805FR-07330RL", ("R_1206", "1k"): "RC1206FR-071KL",
     ("C_0805", "100n"): "CL21B104KBCNNNC", ("C_0805", "1u"): "CL21B105KBFNNNE",
     ("C_0805", "10u"): "CL21A106KAYNNNE",
 }
