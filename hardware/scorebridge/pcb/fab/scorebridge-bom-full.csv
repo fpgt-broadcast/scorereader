@@ -15,7 +15,7 @@ Item,Designator,Qty,Manufacturer,Mfg Part #,Description,Package,Type,Notes
 14,JP2,1,,,TERM,SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,SMD,DO NOT FIT. bridge only at the end of an RS-485 line
 15,"Q1,Q2",2,onsemi,MMBT3904LT1G,MMBT3904,SOT-23,SMD,
 16,"R1,R2",2,Yageo,RC0805FR-075K1L,5.1k,R_0805_2012Metric,SMD,
-17,R3,1,Yageo,RC1206FR-07100RL,100,R_1206_3216Metric,SMD,1206; limits the LED current if the loop isn't current-regulated
+17,R3,1,Yageo,RC1206FR-071KL,1k,R_1206_3216Metric,SMD,"1206; 1k keeps the opto LED at 4-13 mA on a 5-14 V scoreboard output (All Sport 8-14 V, Pro) and draws little when it shares the line with a scoreboard"
 18,"R4,R11,R12,R13",4,Yageo,RC0805FR-071KL,1k,R_0805_2012Metric,SMD,
 19,"R5,R6",2,Yageo,RC0805FR-0710KL,10k,R_0805_2012Metric,SMD,
 20,R7,1,Yageo,RC0805FR-07470RL,470,R_0805_2012Metric,SMD,

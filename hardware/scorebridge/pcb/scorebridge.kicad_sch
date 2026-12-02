@@ -3413,7 +3413,7 @@
     (property "Reference" "R3" (at 72.032 165 90)
       (effects (font (size 1.27 1.27)))
     )
-    (property "Value" "100" (at 70 165 90)
+    (property "Value" "1k" (at 70 165 90)
       (effects (font (size 1.27 1.27)))
     )
     (property "Footprint" "Resistor_SMD:R_1206_3216Metric" (at 68.222 165 90)

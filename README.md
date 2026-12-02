@@ -42,6 +42,8 @@ Enter your team names on the **Teams** tab.
 
 > **Tip:** the console only sends a value when it changes, so bump each score and the period once before the game.
 
+**Daktronics All Sport Pro:** plug a ScoreBridge into the box's SCOREBOARD 1/4" jack, or have the box send its TV feed over the network to ScoreReader (**Source: Network feed**). See [All Sport Pro](docs/REFERENCE.md#daktronics-all-sport-pro).
+
 No scoreboard handy? Choose **Other → Demo game** in the setup, or **Diagnostics → Demo game** (or run with `--demo`) for a pretend football game, which is handy for building graphics. Demo mode is never saved, so ScoreReader always starts with live data.
 
 ## Connect your graphics
