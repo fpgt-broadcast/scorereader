@@ -1,0 +1,66 @@
+** Drc report for radiodongle.kicad_pcb **
+** Created on 2026-12-27 15:47:32 **
+
+** Found 15 DRC violations **
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; Severity: warning
+    @(112.2000 mm, 143.0000 mm): Reference 'JP1'
+    @(109.9000 mm, 125.9000 mm): Rect on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(122.0000 mm, 132.6000 mm): PCB Text 'for ScoreBridge / ScoreReader' on B.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(138.1200 mm, 149.0000 mm): Reference 'C11'
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(112.2000 mm, 143.0000 mm): Reference 'JP1'
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; Severity: warning
+    @(122.0000 mm, 124.0000 mm): Footprint Text 'ANTENNA END' of U1
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(108.7100 mm, 162.8100 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(111.8300 mm, 162.8100 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 103.0000 mm): Arc on Edge.Cuts
+    @(143.0250 mm, 100.0600 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(103.0000 mm, 100.0000 mm): Line on Edge.Cuts
+    @(112.0550 mm, 112.4000 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(103.2100 mm, 162.8100 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(106.3300 mm, 162.8100 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(117.3000 mm, 164.9000 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(126.7000 mm, 164.9000 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(131.2100 mm, 162.8100 mm): Line on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(141.0000 mm, 166.0000 mm): Line on Edge.Cuts
+    @(134.3300 mm, 162.8100 mm): Line on F.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **
