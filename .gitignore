@@ -16,3 +16,4 @@ windows/version_info.txt
 fp-info-cache
 hardware/scorebridge/pcb/fab/gerbers/
 hardware/scorebridge/firmware/.pio/
+hardware/radio-dongle/pcb/fab/gerbers/

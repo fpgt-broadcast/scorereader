@@ -1,4 +1,4 @@
-# Radio dongle (spec, not designed yet)
+# Radio dongle (v1.0 board drawn, not built or tested)
 
 A small plug-on box that lets ScoreBridge read a **wireless** scoreboard console. It holds a radio module of the same
 kind the scoreboard's own receiver uses, listens to the console like one more scoreboard, and feeds what it hears into
@@ -29,29 +29,68 @@ Not covered: **Nevco** wireless (ScoreConnect has no wireless set-up for it) and
 (Daktronics says Gen 6 only talks to Gen 6, and ScoreConnect has a single Daktronics radio set-up). Check the
 scoreboard's radio generation before buying a module.
 
+## Radio for a Fair-Play MP-80
+
+The MP-80's radio is a Digi **XBee-PRO XSC** (900 MHz, compatible with the older 9XStream). The current version is
+the **S3B** hardware, part numbers `XBP9B-XC…`. Digi marks it "not recommended for new designs" but still sells it
+(about $54–57; Digi-Key lists it, LCSC was out of stock in Dec 2026).
+
+| Part | Antenna | Over-the-air rate |
+|---|---|---|
+| **XBP9B-XCUT-001** (pick this one) | U.FL, to a pigtail on the case | 9600 bps |
+| XBP9B-XCST-001 | RP-SMA on the module | 9600 bps |
+| XBP9B-XCST-002 / XBP9B-XCWT-002 | RP-SMA / wire | 19200 bps |
+
+The over-the-air rate has to match the MP-80's own radio, and so does its vendor ID (`ATID`, left at the factory
+value). **Before buying, read the sticker on the radio inside the MP-80 console or the scoreboard's receiver:**
+`XBP09-XC…` / `XBP9B-XC…` ending in `-001` means 9600 and `-002` means 19200 (for an older 9XStream `XH9-…`, look its number up in Digi's data sheet). The XBee-PRO 900HP
+is a different radio and won't hear the MP-80.
+
+Also needed: a U.FL to RP-SMA bulkhead pigtail (about 10 cm) and a 902–928 MHz RP-SMA antenna.
+
+**Daktronics on the same board:** swap in an Ezurio **RM024** pluggable module (125 mW, U.FL; `RM024-P125-C-…`, check
+the last digits for the FCC version with Ezurio) and a 2.4 GHz antenna. Nothing on the board changes.
+
 ## Board
 
-| Block | Parts | Notes |
-|---|---|---|
-| Radio socket | 2 × 10-pin 2.0 mm female headers (XBee footprint) | pin 1 3V3, 2 radio out, 3 radio in, 10 GND |
-| Power | USB-C (same HRO part as ScoreBridge), 5.1 k CC resistors, 500 mA PTC, AP2112K-3.3 LDO (600 mA), 22 µF + 100 nF at the socket | XBee-PRO 900 peaks around 265 mA on transmit; the RM024 about 136 mA |
-| USB serial | CH340C (same as ScoreBridge), USBLC6-2SC6 ESD | computer → radio in (set-up), radio out → computer (lets a computer read the radio directly too) |
-| RS-232 out | MAX3232E (same as ScoreBridge): radio out → T1IN, T1OUT → DB9 pin 2 | real RS-232 levels, so it also works with any PC serial port |
-| DB9 | **female**, right-angle, with screwlocks | plugs straight onto ScoreBridge's male DB9: pin 2 = data, pin 5 = ground, every other pin unconnected |
-| LEDs | PWR (3V3), LINK (from socket pin 15: RM024 "In Range" / XBee "Associate", sinks the LED), DATA (radio out through a 74LVC1G04 inverter) | |
-| Jumpers | pin 9 to GND (RM024: force 9600 baud at boot, recovery if its baud is unknown), pin 16 (RTS) to GND through 10 k | solder jumpers, open by default except RTS |
-| Antenna | module with U.FL + a U.FL → RP-SMA bulkhead pigtail and a band-matched dipole on the case | 2.4 GHz or 900 MHz antenna to match the module |
+`pcb/` holds the KiCad 7 project. Like ScoreBridge's, it is generated: `design.py` is the parts, nets and placement,
+`./build.sh` places the parts, autoroutes, adds the ground pours, runs DRC and writes `pcb/fab/` (Gerbers zip,
+assembly BOM, pick-and-place). `make_sch.py` writes the schematic (`radiodongle.pdf`) and `check_netlist.py` checks it
+against the board.
 
-Size: about 45 × 35 mm, one side, everything SMD except the DB9 and the module headers. Case: a small OpenSCAD box like
-ScoreBridge's, DB9 on one end, USB-C on the other, antenna on top. The DB9 shell carries the box's weight, so the case
-should rest on the table too.
+![board, top](images/top.png)
 
-Power comes from its own USB-C: ScoreBridge's DB9 has no power pin. A two-port USB charger feeds both.
+- **Size:** 44 × 66 mm, two layers, DB9 on the top edge, USB-C and three LEDs on the bottom edge, two M3 holes.
+- **Radio socket:** XBee footprint, two 1×10 2.00 mm female sockets 22 mm apart. Pin 1 3.3 V, 2 radio out, 3 radio
+  in, 10 GND. The module stands on the sockets, so the small SMD parts sit under it. Its antenna end points at the DB9.
+- **Power:** USB-C (5.1 k CC resistors, USBLC6 ESD, 500 mA PTC) and an AP2112K-3.3 regulator (600 mA). An XBee-PRO
+  draws up to about 265 mA when it transmits; it only listens here (about 26 mA).
+- **RS-232 out:** MAX3232E, radio out → T1 → **DB9 pin 2**, ground on pin 5, every other pin unconnected. The DB9 is
+  **female** and plugs straight onto ScoreBridge's male DB9 (it also works with a PC serial port).
+- **USB serial:** CH340C wired to the radio both ways, for the set-up (XCTU / Ezurio's utility / ScoreReader). A
+  computer can also read the radio directly over this port.
+- **LEDs:** PWR, LINK (socket pin 15: XBee Associate / RM024 In Range, lit when it's low) and DATA (blinks with the data
+  through a 74LVC1G04).
+- **Pins for both radio families:** pin 11 pulled up (RM024 CMD/Data = data), pin 16 pulled down (RTS = ready), pin 9
+  to GND through solder jumper **JP1**, open (bridge it to force an RM024 back to 9600 baud).
+- Power comes from its own USB-C: ScoreBridge's DB9 has no power pin. A two-port USB charger feeds both.
+
+Checked: DRC has no errors (silkscreen warnings only, from the LED lenses that hang over the edge), every net is
+routed, and the schematic matches the board. The module outline is drawn from Digi's drawings, not measured.
+
+## Ordering it (PCBWay, like ScoreBridge)
+
+1. Upload `pcb/fab/radiodongle-gerbers.zip`: 2 layers, 1.6 mm, HASL lead-free.
+2. Add PCB Assembly, top side only: `radiodongle-bom.csv` and `radiodongle-cpl.csv` (21 SMD parts; JP1 stays empty).
+3. Solder the through-hole parts yourself: the two 2 mm sockets, the DB9 (right-angle female with #4-40 screwlocks,
+   e.g. CONNFLY DS1037-09FNAKT74-0CC, same footprint family as ScoreBridge's male one) and the three 3 mm LEDs.
+4. Buy the radio, pigtail and antenna (above). `radiodongle-bom-full.csv` lists every board part.
 
 ## Using it
 
-1. **Set up the radio once**, over the dongle's USB-C, with the console's broadcast group and channel (Daktronics:
-   Menu → radio settings on the All Sport). The module saves it. ScoreReader will do this (see below); until then,
+1. **Set up the radio once**, over the dongle's USB-C, with the console's channel (Fair-Play: the console's radio
+   channel, which ScoreConnect turns into `ATHP` + `ATDT`; Daktronics: the All Sport's broadcast group and channel)
+   and serial speed 57600 (`ATBD6` on an XBee). The module saves it. ScoreReader will do this (see below); until then,
    Ezurio's configuration utility or Digi's XCTU do the same.
 2. Plug the dongle onto ScoreBridge's DB9.
 3. On ScoreBridge's page: **Input: RS-232**, **57600** (115200 for Harris Time), not inverted.
@@ -69,7 +108,9 @@ Power comes from its own USB-C: ScoreBridge's DB9 has no power pin. A two-port U
 - **FCC:** the modules are FCC-certified, the scoreboard data isn't encrypted, and the dongle never sends data, only
   receives. A dongle that is sold needs "Contains FCC ID: …" on its label, plus the usual Part 15 unintentional-radiator
   check for the whole box.
-- The RM024 order code (pluggable, 125 mW, U.FL; FCC version) must be checked with Ezurio's ordering guide before
-  buying.
+- **MP-80 framing:** the MP-80's radio packets have no start or end bytes; ScoreConnect splits them by the gaps
+  between radio reads. ScoreBridge passes the bytes on without the gaps, so ScoreReader's MP-80 decoder finds packets
+  by their checksum instead. That has only been tested with made-up data.
+- The case isn't drawn yet.
 - **Not tested** with a real console. First check: put the module on a USB XBee adapter at the scoreboard, set the
-  group and channel, and watch for `55 AA` frames with `python scorereader.py --port COMx --baud 57600 --sniff 20`.
+  group and channel, and watch the bytes with `python scorereader.py --port COMx --baud 57600 --sniff 20`.
