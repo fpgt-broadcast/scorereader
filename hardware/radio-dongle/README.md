@@ -42,9 +42,11 @@ the **S3B** hardware, part numbers `XBP9B-XC…`. Digi marks it "not recommended
 | XBP9B-XCST-002 / XBP9B-XCWT-002 | RP-SMA / wire | 19200 bps |
 
 The over-the-air rate has to match the MP-80's own radio, and so does its vendor ID (`ATID`, left at the factory
-value). **Before buying, read the sticker on the radio inside the MP-80 console or the scoreboard's receiver:**
-`XBP09-XC…` / `XBP9B-XC…` ending in `-001` means 9600 and `-002` means 19200 (for an older 9XStream `XH9-…`, look its number up in Digi's data sheet). The XBee-PRO 900HP
-is a different radio and won't hear the MP-80.
+value). The MP-80 uses the **9600** version. Digi's XSC S3B release notes give the firmware versions as 30xx = 9600 and
+31xx = 19200 (32xx / 33xx are the 920 MHz versions). ScoreConnect's Fair-Play set-up reads the radio's `ATVR` and only
+accepts 2013–3014, which takes in the 9600 firmware (3009–3014) and turns away every 19200 one. The firmware can be
+reloaded with Digi's XCTU, so a 19200 module can be flashed to 3014 if needed. The XBee-PRO 900HP is a different radio
+and won't hear the MP-80.
 
 Also needed: a U.FL to RP-SMA bulkhead pigtail (about 10 cm) and a 902–928 MHz RP-SMA antenna.
 
