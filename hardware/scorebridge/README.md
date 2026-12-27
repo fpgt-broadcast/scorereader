@@ -75,18 +75,18 @@ PCBWay places the surface-mount parts and you solder the through-hole parts your
 
 ## 2. Parts
 
-The full list is in `pcb/fab/scorebridge-bom.csv`. The parts worth choosing carefully:
+The full list is in `pcb/fab/scorebridge-bom.csv`. For building it yourself, `order/lcsc-3-boards.csv` is a checked LCSC order for 3 boards (BOM upload format, stock and prices from 2026-12-27; it has R3 = 1 kΩ, see the current-loop notes). The WT32-ETH01, LEDs, screws and inserts aren't on LCSC. The parts worth choosing carefully:
 
 | Part | Buy | Notes |
 |---|---|---|
 | U1 | **WT32-ETH01** (the original ESP32 version, *not* the "-EVO") | Get the one with header pins on the bottom. ETH02 boards use the same pinout. |
-| J2 | DE-9 **male**, right angle, **with a metal bracket**, PCB mount | Its footprint needs the front pin row 7.7 mm behind the board edge and 25 mm mounting holes. Check the datasheet drawing before ordering. |
+| J2 | DE-9 **male**, right angle, **with a metal bracket**, PCB mount | Its footprint needs the front pin row 7.7 mm behind the board edge and 25 mm mounting holes. Checked part: CONNFLY DS1037-09MNAKT74-0CC (LCSC C75750): #4-40 posts 25 mm apart, Ø1.0 / Ø3.2 mm holes as on the board, front row about 0.4 mm further back than the footprint (print the case coupon to check the wall). |
 | U3 | H11L1M (DIP-6) | Optocoupler with a Schmitt trigger; this is what makes a clean current-loop input |
 | U4 / U5 | MAX3232E / MAX3485E (or SP3232EEN / SP3485EN) | The 3.3 V versions |
 | U2 | CH340C | USB serial; needs no crystal |
 | J1 | HRO TYPE-C-31-M-12 | 16-pin USB-C |
 | D3–D6 | 3 mm LEDs: red, green, yellow, orange | Bent 90° so they point out of the front edge (PWR, NET, CLIENT, DATA) |
-| Case | 4× M3 × 12 mm screws, 4× M3 heat-set inserts (M3 × 5.7, 4.0 mm hole) | Or M3 self-tapping screws; set `insert_d = 2.6` in the .scad |
+| Case | 4× M3 × **10 mm** screws, 4× M3 heat-set inserts (M3 × 5.7, 4.0 mm hole) | Not 12 mm: a 12 mm screw runs 0.4 mm past the bottom of the 6 mm insert hole and bottoms out before it clamps. 10 mm leaves 4.4 mm of thread in the insert. Or M3 self-tapping screws; set `insert_d = 2.6` in the .scad |
 
 ## 3. Assemble
 

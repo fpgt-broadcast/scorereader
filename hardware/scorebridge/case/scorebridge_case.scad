@@ -8,7 +8,7 @@
 //
 // openscad -D 'part="bottom"' -o bottom.stl scorebridge_case.scad
 //
-// Hardware: 4x M3 x 12 mm socket/button-head screws from the bottom, 4x M3 heat-set inserts (M3 x 5.7, 4.0 mm
+// Hardware: 4x M3 x 10 mm socket/button-head screws (12 mm bottoms out in the 6 mm insert hole) from the bottom, 4x M3 heat-set inserts (M3 x 5.7, 4.0 mm
 // hole) in the lid posts. No inserts? set insert_d = 2.6 and use M3 self-tapping (or thread-forming) screws.
 // Mounting ears take #8 / 4 mm screws (countersunk).
 
